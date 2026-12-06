@@ -1,0 +1,10 @@
+#cache
+__pycache__/
+
+#data & result
+runs/
+data/
+*.pkl
+*.npz
+*.json
+*.jsonl
