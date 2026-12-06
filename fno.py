@@ -1,79 +1,79 @@
 import jax
 import jax.numpy as jnp
 
-#inp -> lifted -> gelu(spe_conv + node_conv) (depth times)  -> down_lifted -> outp
+#inp -> lift -> gelu(spe_conv + pointwise_conv) (depth times)  -> proj -> outp
 #spe_conv : rfft(only mode modes) -> h@W(einsum) -> irfft (notice n)
-#node_conv : h@W(einsum) + b
+#pointwise_conv : h@W(einsum) + b
 
 def init_fno(key, modes, width, depth) :
     keys = jax.random.split(key, 5)
-    keys_lu = keys[0]
+    keys_lift = keys[0]
     keys_sc_r = jax.random.split(keys[1], depth)
     keys_sc_i = jax.random.split(keys[2], depth)
-    keys_nc = jax.random.split(keys[3], depth)
-    keys_ld = keys[4]
+    keys_pc = jax.random.split(keys[3], depth)
+    keys_proj = keys[4]
 
     params = {}
 
-    lu = {}
-    lu["W"] = jax.random.normal(keys_lu, (1, width))
-    lu["b"] = jnp.zeros(width)
-    params["l_u"] = lu
+    lift = {}
+    lift["W"] = jax.random.normal(keys_lift, (1, width))
+    lift["b"] = jnp.zeros(width)
+    params["lift"] = lift
 
     spectr_conv_layers = []
-    node_conv_layers = []
+    pointwise_conv_layers = []
 
-    for k_r, k_i, k_nc in zip(keys_sc_r, keys_sc_i, keys_nc):
+    for k_r, k_i, k_pc in zip(keys_sc_r, keys_sc_i, keys_pc):
         sc_l = {}
         sc_l["W_re"] = jax.random.normal(k_r, (modes, width, width)) / (width * width)
         sc_l["W_im"] = jax.random.normal(k_i, (modes, width, width)) / (width * width)
         spectr_conv_layers.append(sc_l)
-        nc_l = {}
-        nc_l["W"] = jax.random.normal(k_nc, (width, width)) / jnp.sqrt(width)
-        nc_l["b"] = jnp.zeros(width)
-        node_conv_layers.append(nc_l)
+        pc_l = {}
+        pc_l["W"] = jax.random.normal(k_pc, (width, width)) / jnp.sqrt(width)
+        pc_l["b"] = jnp.zeros(width)
+        pointwise_conv_layers.append(pc_l)
     
-    params["nc"] = node_conv_layers
+    params["pc"] = pointwise_conv_layers
     params["sc"] = spectr_conv_layers
     
-    ld = {}
-    ld["W"] = jax.random.normal(keys_ld, (width,)) / jnp.sqrt(width)
-    ld["b"] = jnp.zeros((1,))
-    params["l_d"] = ld
+    proj = {}
+    proj["W"] = jax.random.normal(keys_proj, (width,)) / jnp.sqrt(width)
+    proj["b"] = jnp.zeros((1,))
+    params["proj"] = proj
 
     return params
 
 
 def fno_forward(params, u0) :
     
-    #inp -> lifted -> gelu(spe_conv + node_conv) (depth times)  -> down_lifted -> outp
+    #inp -> lift -> gelu(spe_conv + pointwise_conv) (depth times)  -> proj -> outp
     #spe_conv : rfft(only mode modes) -> h@W(einsum) -> irfft (notice n)
-    #node_conv : h@W(einsum) + b
+    #pointwise_conv : h@W(einsum) + b
 
     #u0.shape = (n,)
 
     #lifting up
-    h = jnp.einsum("i, jk -> ki", u0, params["l_u"]["W"]) + params["l_u"]["b"][:, None]
+    h = jnp.einsum("i, jk -> ki", u0, params["lift"]["W"]) + params["lift"]["b"][:, None]
     #u0(n,) W(1,w)
 
-    def neural_step (u, sc, nc) :
+    def fourier_layer (u, sc, pc) :
         #spec_conv
         u_h = jnp.fft.rfft(u)[:, :sc["W_re"].shape[0]]
         u_hf = jnp.einsum("ij, jik -> kj", u_h, sc["W_re"]+sc["W_im"] * 1j) #u_h(w,m) W(m,w,w)
         u_sc = jnp.fft.irfft(u_hf, n = u.shape[-1])
 
-        #node_conv
-        u_nc = jnp.einsum("ij, ik -> kj", u, nc["W"]) +  nc["b"][:,None]
+        #pointwise_conv
+        u_pc = jnp.einsum("ij, ik -> kj", u, pc["W"]) +  pc["b"][:,None]
         #u(w,n), W(w,w), b(w)
         
-        return u_sc + u_nc
+        return u_sc + u_pc
 
-    for sc, nc in zip(params["sc"][:-1], params["nc"][:-1]):
-        h = neural_step(h, sc, nc)
+    for sc, pc in zip(params["sc"][:-1], params["pc"][:-1]):
+        h = fourier_layer(h, sc, pc)
         h = jax.nn.gelu(h)
-    h = neural_step(h, params["sc"][-1], params["nc"][-1])
+    h = fourier_layer(h, params["sc"][-1], params["pc"][-1])
 
-    output = jnp.einsum("ij, i -> j", h, params["l_d"]["W"]) + params["l_d"]["b"]
+    output = jnp.einsum("ij, i -> j", h, params["proj"]["W"]) + params["proj"]["b"]
     #h(w,n) W(w)
 
     return output

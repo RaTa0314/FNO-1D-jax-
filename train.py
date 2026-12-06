@@ -36,21 +36,21 @@ def batch_data(b, x, y):
     y_b = y[:nb_y * b].reshape(nb_y, b, *y.shape[1:])
     return x_b, y_b 
 
-def random_order(key, x ,y):
+def shuffle(key, x ,y):
     permut = jax.random.permutation(key, x.shape[0])
     x_random = x[permut]
     y_random = y[permut]
     return x_random, y_random
 
-def random_batch(key, b, x, y):
-    x_r, y_r = random_order(key, x, y)
+def shuffled_batches(key, b, x, y):
+    x_r, y_r = shuffle(key, x, y)
     return batch_data(b, x_r, y_r)
 
-def Loss(params, x, y):
+def loss_fn(params, x, y):
     return fno.relative_l2(fno.fno_forward(params, x), y)
 
 def batch_loss (params, x, y) :
-    loss_every_batch = jax.vmap(Loss, in_axes = (None, 0, 0))(params, x, y)
+    loss_every_batch = jax.vmap(loss_fn, in_axes = (None, 0, 0))(params, x, y)
     return jnp.mean(loss_every_batch, axis = 0)
 
 def make_train_step(optimizer, loss_func):
@@ -68,7 +68,7 @@ def train (params, key, batch_size, lr, x, y, epochs) :
     e_l = [] #epoch_losses
     for _ in range(epochs):
         key, subkey = jax.random.split(key)
-        x_b, y_b = random_batch(subkey, batch_size, x, y)
+        x_b, y_b = shuffled_batches(subkey, batch_size, x, y)
         b_l = [] #batch_losses
         for t_x, t_y in zip(x_b, y_b) : 
             params, loss, opt_state = step(params, t_x, t_y, opt_state)
@@ -83,7 +83,7 @@ def train (params, key, batch_size, lr, x, y, epochs) :
 def main():
     #dir
     run_dir = os.path.join("runs", run_name)
-    os.makedirs(run_dir, exist_ok = True) #edit run name
+    os.makedirs(run_dir, exist_ok = True)
     #random
     key = jax.random.key(config["seed"])
     keys = jax.random.split(key, 3)
@@ -96,7 +96,7 @@ def main():
     params = fno.init_fno(keys[1], config["modes"], config["width"], config["depth"])
     #train
     params, train_loss = train (params, keys[2], config["batch_size"], config["lr"], u0_train, uT_train, config["epochs"])
-    test_loss = jax.vmap(Loss, in_axes = (None, 0, 0))(params, u0_test, uT_test)
+    test_loss = jax.vmap(loss_fn, in_axes = (None, 0, 0))(params, u0_test, uT_test)
     #save
     with open(os.path.join(run_dir, "params.pkl") , "wb") as f:
         pickle.dump(jax.tree.map(np.asarray, params), f)

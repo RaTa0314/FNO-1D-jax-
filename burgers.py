@@ -1,22 +1,20 @@
 import jax
 import jax.numpy as jnp
 
-def sample_initial_condition (key, n):
+def sample_initial_condition(key, n):
     #generate 2n random variable as amplitute fo every freq
     #625 / ((2 pi m)^2 + 25)^2
     key_i, key_r = jax.random.split(key, 2)
-    ar = jax.random.normal(key_r, (n//2+1,))
-    ai = jax.random.normal(key_i, (n//2+1,))
-    m_var = jnp.arange(n//2+1)
-    var = 625 / ((2*jnp.pi*m_var)**2 + 25)**2
-    spectr = jnp.sqrt(var*2)*(ar+1j*ai)*n/2
-    return jnp.fft.irfft(spectr.at[0].set(0), n = n)
+    a = jax.random.normal(key_r, (n//2+1,))
+    b = jax.random.normal(key_i, (n//2+1,))
+    m = jnp.arange(n//2+1)
+    var = 625 / ((2*jnp.pi*m)**2 + 25)**2
+    u_h = jnp.sqrt(var*2)*(a+1j*b)*n/2
+    return jnp.fft.irfft(u_h.at[0].set(0), n = n)
 
 
 def solve_burgers(u0, nu, t_final, dt):
     #u_t + u*u_x = nu u_xx
-    #in feq_x space
-    #u_k+1 = (u_k - dt * fft(u* ifft(w fft(u_x)))/(1+nu w^2 dt)
     #-> (u_h - dt * uux_h)/(1+nu w^2 dt)
     omega = 2 * jnp.pi * jnp.arange(u0.shape[-1]//2+1)
     def one_step(u,_):
