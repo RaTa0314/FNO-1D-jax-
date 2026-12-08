@@ -30,7 +30,7 @@ python exp_discretization.py
 Requires : Python 3.12, jax, optax, numpy, matplotlib
 
 ## Results
-In short, the model is trained at resolution n_train = 64. Then it is evaluated at different resolutions.(Both are with relative L2 error ($\|pred − true\| / \|true\|$ ) )
+In short, the model is trained at resolution n_train = 64. Then it is evaluated at different resolutions.(Both are with relative L2 error ($\Vert pred − true\Vert  / \Vert true\Vert$ ) )
 
 Training configurations are below (you can also find it in [exp_discretization.py](exp_discretization.py)): 
 
