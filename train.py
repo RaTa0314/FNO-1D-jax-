@@ -7,28 +7,6 @@ import optax
 import burgers
 import fno
 
-run_name = "test"
-config = {
-    #random
-    "seed" : 0,
-    #data
-    "num_train" : 1000,
-    "num_test" : 200,
-    "n_data" : 256,
-    "n_train" : 64,
-    "nu" : 0.1,
-    "t_final" : 1.0,
-    "dt" : 1e-4,
-    #model
-    "modes" : 16,
-    "width" : 32,
-    "depth" : 4,
-    #training
-    "batch_size" : 20, 
-    "epochs" : 300,
-    "lr" : 1e-3
-}
-
 def batch_data(b, x, y):
     nb_x = x.shape[0]//b
     nb_y = y.shape[0]//b
@@ -77,10 +55,8 @@ def train (params, key, batch_size, lr, x, y, epochs) :
     return params, e_l
             
 
-#main
 
-
-def main():
+def start_train(run_name, config):
     #dir
     run_dir = os.path.join("runs", run_name)
     os.makedirs(run_dir, exist_ok = True)
@@ -100,11 +76,11 @@ def main():
     #save
     with open(os.path.join(run_dir, "params.pkl") , "wb") as f:
         pickle.dump(jax.tree.map(np.asarray, params), f)
-    np.savez(os.path.join(run_dir, "u.npz"), u0 = np.asarray(u0), uT = np.asarray(uT))
+    np.savez(os.path.join(run_dir, "u_train.npz"), u0= np.asarray(u0_train), uT = np.asarray(uT_train))
+    np.savez(os.path.join(run_dir, "u_test.npz"), u0 = np.asarray(u0_test), uT = np.asarray(uT_test))
     np.savez(os.path.join(run_dir, "train_loss.npz"), train_loss = np.asarray(train_loss))
     np.savez(os.path.join(run_dir, "test_loss.npz"), test_loss = np.asarray(test_loss))
             
         
-if __name__ == "__main__":
-    main()
+
 
