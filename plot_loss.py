@@ -2,10 +2,9 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 
-run_name = "exp_discretization"
+run_name = "test"
 plot_file = "train_loss.npz"
 save_file = "train_loss.png"
-
 
 run_dir = os.path.join("runs", run_name)
 load_path = os.path.join(run_dir, plot_file)

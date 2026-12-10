@@ -19,7 +19,8 @@ config = {
     #training
     "batch_size" : 20, 
     "epochs" : 300,
-    "lr" : 1e-3
+    "lr" : 1e-3,
+    "lr_cos_decay" : True
 }
 
 if __name__ == "__main__":

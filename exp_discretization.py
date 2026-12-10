@@ -15,7 +15,7 @@ config = {
     "num_test" : 200,
     "n_data" : 2048,
     "n_train" : 64,
-    "nu" : 0.1,
+    "nu" : 0.01,
     "t_final" : 1.0,
     "dt" : 1e-4,
     #model
@@ -25,7 +25,8 @@ config = {
     #training
     "batch_size" : 20, 
     "epochs" : 300,
-    "lr" : 1e-3
+    "lr" : 1e-3, 
+    "lr_cos_decay" : True
 }
 
 def main():
@@ -41,7 +42,7 @@ def main():
         print(f"|resolution : {config["n_data"]//dsr} |error : {single_data_error:.5f}|")
     np.savez(os.path.join(data_dir, "errors.npz"), errors = np.asarray(errors))
     
-    plt.plot(config["n_data"]//down_sample_rates, errors)
+    plt.plot(config["n_data"]//down_sample_rates, errors, marker = "o")
     plt.xlabel("resolution")
     plt.xscale("log", base = 2)
     plt.ylabel("relative L2 error")

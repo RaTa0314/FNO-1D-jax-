@@ -39,8 +39,12 @@ def make_train_step(optimizer, loss_func):
     return jax.jit(step)
 
 
-def train (params, key, batch_size, lr, x, y, epochs) :
-    opt = optax.adam(lr)
+def train (params, key, batch_size, lr, x, y, epochs, lr_cos_decay = None) :
+    schedule = lr
+    if lr_cos_decay is True: 
+        schedule = optax.cosine_decay_schedule(init_value = lr, decay_steps = epochs * (x.shape[0]//batch_size))
+
+    opt = optax.adam(schedule)
     opt_state = opt.init(params)
     step = make_train_step(opt, batch_loss)
     e_l = [] #epoch_losses
@@ -71,7 +75,7 @@ def start_train(run_name, config):
     #model
     params = fno.init_fno(keys[1], config["modes"], config["width"], config["depth"])
     #train
-    params, train_loss = train (params, keys[2], config["batch_size"], config["lr"], u0_train, uT_train, config["epochs"])
+    params, train_loss = train (params, keys[2], config["batch_size"], config["lr"], u0_train, uT_train, config["epochs"], config["lr_cos_decay"])
     test_loss = jax.vmap(loss_fn, in_axes = (None, 0, 0))(params, u0_test, uT_test)
     #save
     with open(os.path.join(run_dir, "params.pkl") , "wb") as f:
