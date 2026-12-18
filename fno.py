@@ -1,82 +1,92 @@
 import jax
 import jax.numpy as jnp
 
-#inp -> lift -> gelu(spe_conv + pointwise_conv) (depth times)  -> proj -> outp
-#spe_conv : rfft(only mode modes) -> h@W(einsum) -> irfft (notice n)
-#pointwise_conv : h@W(einsum) + b
 
-def init_fno(key, modes, width, depth) :
-    keys = jax.random.split(key, 5)
-    keys_lift = keys[0]
-    keys_sc_r = jax.random.split(keys[1], depth)
-    keys_sc_i = jax.random.split(keys[2], depth)
-    keys_pc = jax.random.split(keys[3], depth)
-    keys_proj = keys[4]
+# initialize the parameters of the FNO model
+# initial sigma = 1/sqrt((in + out)/2)
+# todo : use jax.nn.initializers
+def init_lift_layer(key, width):
+    keys = jax.random.split(key, 2)
+    lift1 = {}
+    lift1["W"] = jax.random.normal(keys[0], (1, 2 * width)) / jnp.sqrt(width)
+    lift1["b"] = jnp.zeros((2 * width, 1))
+    lift2 = {}
+    lift2["W"] = jax.random.normal(keys[1], (2 * width, width)) / jnp.sqrt(width * 3 / 2)
+    lift2["b"] = jnp.zeros((width, 1))
+    return [lift1, lift2]
 
+
+def init_proj_layer(key, width):
+    keys = jax.random.split(key, 2)
+    proj1 = {}
+    proj1["W"] = jax.random.normal(keys[0], (width, 2 * width)) / jnp.sqrt(width * 3 / 2)
+    proj1["b"] = jnp.zeros((2 * width, 1))
+    proj2 = {}
+    proj2["W"] = jax.random.normal(keys[1], (2 * width, 1)) / jnp.sqrt(width)
+    proj2["b"] = jnp.zeros((1, 1))
+    return [proj1, proj2]
+
+
+def init_spectral_conv_layer(key, modes, width):
+    keys = jax.random.split(key, 2)
+    sc_l = {}
+    # (mode, in_channel, out_channel)
+    sc_l["W_re"] = jax.random.normal(keys[0], (modes, width, width)) / jnp.sqrt(width * 2)
+    sc_l["W_im"] = jax.random.normal(keys[1], (modes, width, width)) / jnp.sqrt(width * 2)
+    return sc_l
+
+
+def init_pointwise_conv_layer(key, width):
+    pc_l = {}
+    pc_l["W"] = jax.random.normal(key, (width, width)) / jnp.sqrt(width)
+    pc_l["b"] = jnp.zeros((width, 1))
+    return pc_l
+
+
+def init_fno(key, modes, width, depth):
+    keys = jax.random.split(key, 4)
     params = {}
-
-    lift = {}
-    lift["W"] = jax.random.normal(keys_lift, (1, width))
-    lift["b"] = jnp.zeros(width)
-    params["lift"] = lift
-
-    spectr_conv_layers = []
-    pointwise_conv_layers = []
-
-    for k_r, k_i, k_pc in zip(keys_sc_r, keys_sc_i, keys_pc):
-        sc_l = {}
-        sc_l["W_re"] = jax.random.normal(k_r, (modes, width, width)) / (width * width)
-        sc_l["W_im"] = jax.random.normal(k_i, (modes, width, width)) / (width * width)
-        spectr_conv_layers.append(sc_l)
-        pc_l = {}
-        pc_l["W"] = jax.random.normal(k_pc, (width, width)) / jnp.sqrt(width)
-        pc_l["b"] = jnp.zeros(width)
-        pointwise_conv_layers.append(pc_l)
-    
-    params["pc"] = pointwise_conv_layers
-    params["sc"] = spectr_conv_layers
-    
-    proj = {}
-    proj["W"] = jax.random.normal(keys_proj, (width,)) / jnp.sqrt(width)
-    proj["b"] = jnp.zeros((1,))
-    params["proj"] = proj
-
+    params["lifting"] = init_lift_layer(keys[0], width)
+    params["spectral_conv"] = [
+        init_spectral_conv_layer(k, modes, width) for k in jax.random.split(keys[1], depth)
+    ]
+    params["pointwise_conv"] = [
+        init_pointwise_conv_layer(k, width) for k in jax.random.split(keys[2], depth)
+    ]
+    params["proj"] = init_proj_layer(keys[3], width)
     return params
 
 
-def fno_forward(params, u0) :
-    
-    #inp -> lift -> gelu(spe_conv + pointwise_conv) (depth times)  -> proj -> outp
-    #spe_conv : rfft(only mode modes) -> h@W(einsum) -> irfft (notice n)
-    #pointwise_conv : h@W(einsum) + b
+# layers
+def fourier_layer(x, sc, pc):
+    # spec_conv
+    u_h = jnp.fft.rfft(x)[:, : sc["W_re"].shape[0]]
+    u_hf = jnp.einsum("im, mio -> om", u_h, sc["W_re"] + sc["W_im"] * 1j)  # u_h(w,m) W(m,w,w)
+    u_sc = jnp.fft.irfft(u_hf, n=x.shape[-1])
+    # pointwise_conv
+    u_pc = jnp.einsum("in, io -> on", x, pc["W"]) + pc["b"]
+    # u(w,n), W(w,w), (w, 1)
+    return u_sc + u_pc
 
-    #u0.shape = (n,)
 
-    #lifting up
-    h = jnp.einsum("i, jk -> ki", u0, params["lift"]["W"]) + params["lift"]["b"][:, None]
-    #u0(n,) W(1,w)
+def pointwise_mlp(params, x, activation=jax.nn.gelu):
+    for param in params[:-1]:
+        x = jnp.einsum("in, io -> on", x, param["W"]) + param["b"]
+        x = activation(x)
+    x = jnp.einsum("in, io -> on", x, params[-1]["W"]) + params[-1]["b"]
+    return x
 
-    def fourier_layer (u, sc, pc) :
-        #spec_conv
-        u_h = jnp.fft.rfft(u)[:, :sc["W_re"].shape[0]]
-        u_hf = jnp.einsum("ij, jik -> kj", u_h, sc["W_re"]+sc["W_im"] * 1j) #u_h(w,m) W(m,w,w)
-        u_sc = jnp.fft.irfft(u_hf, n = u.shape[-1])
 
-        #pointwise_conv
-        u_pc = jnp.einsum("ij, ik -> kj", u, pc["W"]) +  pc["b"][:,None]
-        #u(w,n), W(w,w), b(w)
-        
-        return u_sc + u_pc
-
-    for sc, pc in zip(params["sc"][:-1], params["pc"][:-1]):
+# forward pass of the FNO model
+def fno_forward(params, x):
+    h = pointwise_mlp(params["lifting"], x[None, :])  # (width, n)
+    for sc, pc in zip(params["spectral_conv"][:-1], params["pointwise_conv"][:-1]):
         h = fourier_layer(h, sc, pc)
         h = jax.nn.gelu(h)
-    h = fourier_layer(h, params["sc"][-1], params["pc"][-1])
+    h = fourier_layer(h, params["spectral_conv"][-1], params["pointwise_conv"][-1])
+    output = pointwise_mlp(params["proj"], h)
+    return output[0, :]
 
-    output = jnp.einsum("ij, i -> j", h, params["proj"]["W"]) + params["proj"]["b"]
-    #h(w,n) W(w)
 
-    return output
-
-def relative_l2(pred, true) :
-    return jnp.sqrt( jnp.sum( (pred-true)**2 ) / jnp.sum( true**2 ) )
+def relative_l2(pred, true):
+    return jnp.sqrt(jnp.sum((pred - true) ** 2) / jnp.sum(true**2))
