@@ -25,6 +25,8 @@ Then I evaluate the trained model at different resolutions. ([see result](EXPERI
 - `pyproject.toml` : ruff and pytest settings
 
 ## How to use
+Run all commands from the repo root: config paths (`configs/...`) and the output folder (`runs/`) are relative to the current directory.
+
 ### Setup
 Requires Python 3.12.
 ```
