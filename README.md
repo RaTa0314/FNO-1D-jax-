@@ -2,44 +2,49 @@
 An FNO toy case
 
 ## Overview
-It's a pure JAX FNO project. I code it from scratch to learn operator u0 -> uT of Burgers equation from t = 0 to t = 1.
+A pure JAX implementation of FNO, built from scratch (no neural-operator library),
+that learns the solution operator u0 -> uT of the Burgers equation from t = 0 to t = 1.
 
 In short, I generate initial conditions by Gaussian random field (GRF), and solve reference solutions numerically (IMEX Euler), to train FNO.
 
-Then I try to evaluate the result in different resolution. ([see result](EXPERIMENT.md))
+Then I evaluate the trained model at different resolutions. ([see result](EXPERIMENT.md))
 
 ## Repo Structure
-- `burgers.py` : GRF, numerical solver, make data set
+- `burgers.py` : GRF, numerical solver, make dataset
 - `fno.py` : set initial weights, FNO forward
 - `losses.py` : loss function
-- `trainer.py` : integrated training function, result will be saved in runs/
+- `trainer.py` : integrated training function, results are saved in `runs/<run_name>/`
+- `train.py` : entry script, calls `trainer.py` to start training
+- `evaluate.py` : evaluate model using saved parameters and data
+- `exp_discretization.py` : discretization experiment
 - `plot_loss.py` : plot loss vs epoch
 - `plot_result.py` : plot u_FNO vs u_solver
-- `evaluate.py` : evaluate model using saved parameters and data
-- `train.py` : call `trainer.py` to start training
-- `exp_discretization.py` : discretization experiment
-- `configs/`
-- `pyproject.toml`
+- `configs/` : experiment configs (JSON), pass with `--config`
+- `pyproject.toml` : ruff settings
 
 ## How to use
 ### Training
 ```
 python train.py --config configs/default.json
 ```
+Each run saves its config, parameters, data and losses in `runs/<run_name>/`, where `run_name` is set in the config file.
+
 ### Discretization experiment
+Trains with the given config, then evaluates the model at resolutions 2048, 1024, ..., 32.
 ```
 python exp_discretization.py --config configs/default.json
 ```
 
 ### Plot loss
 ```
-python plot_loss.py
+python plot_loss.py --run default
 ```
 
 ### Plot result
 ```
-python plot_result.py
+python plot_result.py --run default --idx 0
 ```
+Use `--data-run <run_name>` to load test data from another run, so that different models can be compared on the same initial condition.
 
 
 Requires : Python 3.12, jax, optax, numpy, matplotlib

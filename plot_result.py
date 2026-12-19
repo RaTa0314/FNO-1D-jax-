@@ -1,3 +1,4 @@
+import argparse
 import os
 import pickle
 
@@ -5,17 +6,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import fno
-
-sample_idx = 0
-run_name = "test"
-data_name = "test"
-save_file = "pred_result_" + data_name + f"No{sample_idx}.png"
-
-data_path = os.path.join("runs", data_name, "u_test.npz")
-
-runs_dir = os.path.join("runs", run_name)
-params_path = os.path.join(runs_dir, "params.pkl")
-save_path = os.path.join(runs_dir, save_file)
 
 
 def plot_result(params_path, data_path, sample_idx, save_path=None, downsample_rate=1):
@@ -44,9 +34,42 @@ def plot_result(params_path, data_path, sample_idx, save_path=None, downsample_r
     plt.title("u_FNO - u_solver")
 
     plt.tight_layout()
-    plt.savefig(save_path, dpi=150)
+    if save_path is not None:
+        plt.savefig(save_path, dpi=150)
     plt.show()
 
 
+def main():
+    parser = argparse.ArgumentParser(
+        description="Plot FNO prediction vs solver for one test sample."
+    )
+    parser.add_argument(
+        "--run", type=str, default="default", help="run name under runs/ (model to load)"
+    )
+    parser.add_argument(
+        "--data-run",
+        type=str,
+        default=None,
+        help="run whose u_test.npz is used, default is the same as --run "
+        "(use one data run to compare models on the same initial condition)",
+    )
+    parser.add_argument("--idx", type=int, default=0, help="index of the test sample")
+    parser.add_argument(
+        "--downsample", type=int, default=1, help="downsample rate of the test data"
+    )
+    args = parser.parse_args()
+
+    data_run = args.data_run if args.data_run is not None else args.run
+    run_dir = os.path.join("runs", args.run)
+    save_file = f"pred_result_{data_run}_No{args.idx}.png"
+    plot_result(
+        params_path=os.path.join(run_dir, "params.pkl"),
+        data_path=os.path.join("runs", data_run, "u_test.npz"),
+        sample_idx=args.idx,
+        save_path=os.path.join(run_dir, save_file),
+        downsample_rate=args.downsample,
+    )
+
+
 if __name__ == "__main__":
-    plot_result(params_path, data_path, sample_idx, save_path, downsample_rate=1)
+    main()

@@ -1,23 +1,33 @@
+import argparse
 import os
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-run_name = "test"
-plot_file = "train_loss.npz"
-save_file = "train_loss.png"
 
-run_dir = os.path.join("runs", run_name)
-load_path = os.path.join(run_dir, plot_file)
-save_path = os.path.join(run_dir, save_file)
+def plot_loss(run_dir, save_path=None):
+    loss = np.load(os.path.join(run_dir, "train_loss.npz"))["train_loss"]
 
-data = np.load(load_path)
-loss = data["train_loss"]
+    plt.plot(loss)
+    plt.xlabel("epoch")
+    plt.ylabel("loss")
+    plt.yscale("log")
+    plt.title(f"{os.path.basename(run_dir)}/train_loss")
+    if save_path is not None:
+        plt.savefig(save_path, dpi=150)
+    plt.show()
 
-plt.plot(loss)
-plt.xlabel("epoch")
-plt.ylabel("loss")
-plt.yscale("log")
-plt.title(run_name + "/" + plot_file)
-plt.savefig(save_path, dpi=150)
-plt.show()
+
+def main():
+    parser = argparse.ArgumentParser(description="Plot the training loss of a run.")
+    parser.add_argument(
+        "--run", type=str, default="default", help="run name under runs/, default is default"
+    )
+    args = parser.parse_args()
+
+    run_dir = os.path.join("runs", args.run)
+    plot_loss(run_dir, save_path=os.path.join(run_dir, "train_loss.png"))
+
+
+if __name__ == "__main__":
+    main()

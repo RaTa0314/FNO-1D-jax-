@@ -1,5 +1,5 @@
 {
-    "run_name": "try3", 
+    "run_name": "try3",
     "seed": 0,
     "num_train": 1000,
     "num_test": 200,

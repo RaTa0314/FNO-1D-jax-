@@ -3,7 +3,8 @@ It's experiment result and records.
 (Results below were produced at tag v1-original)
 
 ## Overview
-It's a pure JAX FNO project. I code it from scratch to learn operator u0 -> uT of Burgers equation from t = 0 to t = 1.
+A pure JAX implementation of FNO, built from scratch (no neural-operator library),
+that learns the solution operator u0 -> uT of the Burgers equation from t = 0 to t = 1.
 
 In short, I generate initial conditions by Gaussian random field (GRF), and solve reference solutions numerically (IMEX Euler), to train FNO.
 
@@ -14,7 +15,8 @@ In short, I generate initial conditions by Gaussian random field (GRF), and solv
 ### Setup
 In short, the model is trained at resolution grid_train = 64. Then it is evaluated at different resolutions.(Both are with relative L2 error ($\Vert pred − true\Vert  / \Vert true\Vert$ ) )
 
-- Models are trained in seed (0, 1, 2)
+- Models are trained with seeds (0, 1, 2)
+- Config: [`configs/try1.json`](configs/try1.json) (change `seed` for seeds 1 and 2)
 
 Training configurations are below: 
 
@@ -67,6 +69,8 @@ I use cos decay to control lr with beginning 1e-3 and decay steps == total train
 
 ### Setup
 As try 1 (only lr different)
+
+Config: [`configs/try2.json`](configs/try2.json)
 ### Loss curve
 <p>
   <img src="images/v01_lrdecay_s0/train_loss.png" width="32%">
@@ -102,7 +106,9 @@ By decay lr during training, the train results are better. However, $\nu$ = 0.1 
 ## Try 3 : decaying lr , $\nu$ = 0.01
 
 ### Setup
-As try 2
+As try 2 (only $\nu$ different)
+
+Config: [`configs/try3.json`](configs/try3.json)
 ### Loss curve
 <p>
   <img src="images/v001_lrdecay_s0/train_loss.png" width="32%">
