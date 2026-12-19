@@ -1,0 +1,10 @@
+# Tested with Python 3.12 on CPU.
+# For GPU, install jax following https://docs.jax.dev/en/latest/installation.html
+jax==0.12.1
+optax==0.2.9
+numpy==2.5.5
+matplotlib==3.11.2
+
+# development
+pytest==9.2.0
+ruff==0.17.8

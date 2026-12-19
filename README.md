@@ -20,9 +20,24 @@ Then I evaluate the trained model at different resolutions. ([see result](EXPERI
 - `plot_loss.py` : plot loss vs epoch
 - `plot_result.py` : plot u_FNO vs u_solver
 - `configs/` : experiment configs (JSON), pass with `--config`
-- `pyproject.toml` : ruff settings
+- `tests/` : pytest tests for the solver, the model and the training loop
+- `requirements.txt` : pinned dependencies
+- `pyproject.toml` : ruff and pytest settings
 
 ## How to use
+### Setup
+Requires Python 3.12.
+```
+python -m venv .venv
+.venv\Scripts\activate          # Windows (Linux / macOS: source .venv/bin/activate)
+pip install -r requirements.txt
+```
+
+### Tests
+```
+pytest
+```
+
 ### Training
 ```
 python train.py --config configs/default.json
@@ -46,16 +61,12 @@ python plot_result.py --run default --idx 0
 ```
 Use `--data-run <run_name>` to load test data from another run, so that different models can be compared on the same initial condition.
 
-
-Requires : Python 3.12, jax, optax, numpy, matplotlib
-
 ## Result
 see [experiment result](EXPERIMENT.md)
 (Discretization result will be discussed in the last section of EXPERIMENT.md)
 
 ## TODO
 - docstring
-- requirements.txt
 
 ## References
 Zongyi Li, Nikola Kovachki, Kamyar Azizzadenesheli, Burigede Liu, Kaushik Bhattacharya, Andrew Stuart, Anima Anandkumar. "Fourier Neural Operator for Parametric Partial Differential Equations." ICLR 2021. arXiv:2010.08895

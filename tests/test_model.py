@@ -1,0 +1,103 @@
+"""Tests for fno.py: parameter structure, forward shapes and FNO properties."""
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+import fno
+
+MODES, WIDTH, DEPTH = 8, 16, 2
+
+
+def _smooth(n):
+    x = jnp.arange(n) / n
+    return jnp.sin(2 * np.pi * x) + 0.5 * jnp.cos(2 * np.pi * 3 * x)
+
+
+def _init(position_encoding=False, key=0):
+    return fno.init_fno(jax.random.key(key), MODES, WIDTH, DEPTH, position_encoding)
+
+
+@pytest.mark.parametrize("pe", [False, True])
+def test_params_are_float_arrays(pe):
+    """Only trainable float arrays in params (no flags, no complex leaves)."""
+    for leaf in jax.tree.leaves(_init(pe)):
+        assert isinstance(leaf, jax.Array)
+        assert jnp.issubdtype(leaf.dtype, jnp.floating)
+
+
+def test_init_reproducible_with_same_key():
+    a, b, c = _init(key=0), _init(key=0), _init(key=1)
+    for u, v in zip(jax.tree.leaves(a), jax.tree.leaves(b)):
+        np.testing.assert_array_equal(u, v)
+    assert any(not np.allclose(u, v) for u, v in zip(jax.tree.leaves(a), jax.tree.leaves(c)))
+
+
+@pytest.mark.parametrize("pe, in_channels", [(False, 1), (True, 2)])
+def test_lifting_input_channels(pe, in_channels):
+    """Grid embedding adds one input channel (u, x) to the lifting layer."""
+    assert _init(pe)["lifting"][0]["W"].shape == (in_channels, 2 * WIDTH)
+
+
+def test_spectral_param_count():
+    """Each layer has one complex (width x width) matrix per kept mode."""
+    small = fno.init_fno(jax.random.key(0), 8, WIDTH, DEPTH)
+    big = fno.init_fno(jax.random.key(0), 16, WIDTH, DEPTH)
+    n_small = sum(leaf.size for leaf in jax.tree.leaves(small))
+    n_big = sum(leaf.size for leaf in jax.tree.leaves(big))
+    assert n_big - n_small == DEPTH * 2 * WIDTH * WIDTH * (16 - 8)
+
+
+@pytest.mark.parametrize("pe", [False, True])
+@pytest.mark.parametrize("n", [32, 64, 65, 256])
+def test_forward_shape(pe, n):
+    out = fno.fno_forward(_init(pe), _smooth(n))
+    assert out.shape == (n,)
+    assert jnp.isrealobj(out)
+    assert bool(jnp.all(jnp.isfinite(out)))
+
+
+@pytest.mark.parametrize("pe", [False, True])
+def test_jit_vmap(pe):
+    xb = jax.random.normal(jax.random.key(1), (5, 64))
+    out = jax.jit(jax.vmap(fno.fno_forward, in_axes=(None, 0)))(_init(pe), xb)
+    assert out.shape == (5, 64)
+
+
+@pytest.mark.parametrize("pe", [False, True])
+def test_discretization_consistency(pe):
+    """Same params and same smooth function on 64 and 256 points give nearly the same output."""
+    params = _init(pe)
+    coarse = fno.fno_forward(params, _smooth(64))
+    fine = fno.fno_forward(params, _smooth(256))
+    rel = float(jnp.linalg.norm(fine[::4] - coarse) / jnp.linalg.norm(coarse))
+    assert rel < 0.05
+
+
+def test_shift_equivariance_without_grid():
+    """Without grid, every layer is a convolution or pointwise: rolling the input rolls the output."""
+    params = _init(False)
+    u = jax.random.normal(jax.random.key(2), (64,))
+    shifted = fno.fno_forward(params, jnp.roll(u, 5))
+    np.testing.assert_allclose(shifted, jnp.roll(fno.fno_forward(params, u), 5), atol=1e-5)
+
+
+def test_grid_breaks_shift_equivariance():
+    """With grid, the model sees absolute position, so rolling the input no longer just rolls
+    the output. This also checks that the grid channel is actually used."""
+    params = _init(True)
+    u = jax.random.normal(jax.random.key(2), (64,))
+    shifted = fno.fno_forward(params, jnp.roll(u, 5))
+    rolled = jnp.roll(fno.fno_forward(params, u), 5)
+    assert float(jnp.linalg.norm(shifted - rolled) / jnp.linalg.norm(rolled)) > 1e-3
+
+
+@pytest.mark.parametrize("pe", [False, True])
+def test_every_param_gets_gradient(pe):
+    u0 = _smooth(64)
+    grads = jax.grad(lambda p: jnp.sum(fno.fno_forward(p, u0) ** 2))(_init(pe))
+    for path, leaf in jax.tree_util.tree_leaves_with_path(grads):
+        name = jax.tree_util.keystr(path)
+        assert bool(jnp.all(jnp.isfinite(leaf))), f"non-finite gradient in {name}"
+        assert float(jnp.abs(leaf).sum()) > 0, f"zero gradient in {name}"
