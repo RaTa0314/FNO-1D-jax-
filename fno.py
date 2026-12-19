@@ -5,10 +5,13 @@ import jax.numpy as jnp
 # initialize the parameters of the FNO model
 # initial sigma = 1/sqrt((in + out)/2)
 # todo : use jax.nn.initializers
-def init_lift_layer(key, width):
+def init_lift_layer(key, width, position_encoding=False):
     keys = jax.random.split(key, 2)
     lift1 = {}
-    lift1["W"] = jax.random.normal(keys[0], (1, 2 * width)) / jnp.sqrt(width)
+    if position_encoding:
+        lift1["W"] = jax.random.normal(keys[0], (2, 2 * width)) / jnp.sqrt(width)
+    else:
+        lift1["W"] = jax.random.normal(keys[0], (1, 2 * width)) / jnp.sqrt(width)
     lift1["b"] = jnp.zeros((2 * width, 1))
     lift2 = {}
     lift2["W"] = jax.random.normal(keys[1], (2 * width, width)) / jnp.sqrt(width * 3 / 2)
@@ -43,10 +46,10 @@ def init_pointwise_conv_layer(key, width):
     return pc_l
 
 
-def init_fno(key, modes, width, depth):
+def init_fno(key, modes, width, depth, position_encoding=False):
     keys = jax.random.split(key, 4)
     params = {}
-    params["lifting"] = init_lift_layer(keys[0], width)
+    params["lifting"] = init_lift_layer(keys[0], width, position_encoding)
     params["spectral_conv"] = [
         init_spectral_conv_layer(k, modes, width) for k in jax.random.split(keys[1], depth)
     ]
@@ -79,7 +82,13 @@ def pointwise_mlp(params, x, activation=jax.nn.gelu):
 
 # forward pass of the FNO model
 def fno_forward(params, x):
-    h = pointwise_mlp(params["lifting"], x[None, :])  # (width, n)
+    if params["lifting"][0]["W"].shape[0] == 2:
+        # position encoding
+        grid = jnp.linspace(0, 1, x.shape[-1], endpoint=False)[None, :]
+        x = jnp.concatenate([x[None, :], grid], axis=0)  # (2, n)
+        h = pointwise_mlp(params["lifting"], x)  # (width, n)
+    else:
+        h = pointwise_mlp(params["lifting"], x[None, :])  # (width, n)
     for sc, pc in zip(params["spectral_conv"][:-1], params["pointwise_conv"][:-1]):
         h = fourier_layer(h, sc, pc)
         h = jax.nn.gelu(h)

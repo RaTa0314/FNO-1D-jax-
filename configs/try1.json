@@ -14,5 +14,6 @@
     "batch_size": 20,
     "epochs": 300,
     "lr": 1e-3,
-    "lr_cos_decay": false
+    "lr_cos_decay": false,
+    "position_encoding": false
 }
