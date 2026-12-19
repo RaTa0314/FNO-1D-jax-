@@ -10,5 +10,3 @@ runs/
 data/
 *.pkl
 *.npz
-*.json
-*.jsonl

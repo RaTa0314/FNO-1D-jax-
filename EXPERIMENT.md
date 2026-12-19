@@ -1,5 +1,6 @@
 # Experiment Results
 It's experiment result and records.
+(Results below were produced at tag v1-original)
 
 ## Overview
 It's a pure JAX FNO project. I code it from scratch to learn operator u0 -> uT of Burgers equation from t = 0 to t = 1.
@@ -11,11 +12,11 @@ In short, I generate initial conditions by Gaussian random field (GRF), and solv
 ## Try 1 : lr fix at 1e-3, $\nu$ = 0.1
 
 ### Setup
-In short, the model is trained at resolution n_train = 64. Then it is evaluated at different resolutions.(Both are with relative L2 error ($\Vert pred − true\Vert  / \Vert true\Vert$ ) )
+In short, the model is trained at resolution grid_train = 64. Then it is evaluated at different resolutions.(Both are with relative L2 error ($\Vert pred − true\Vert  / \Vert true\Vert$ ) )
 
 - Models are trained in seed (0, 1, 2)
 
-Training configurations are below (you can also find it in [exp_discretization.py](exp_discretization.py)): 
+Training configurations are below: 
 
 |Parameter|Value|
 |---|---|

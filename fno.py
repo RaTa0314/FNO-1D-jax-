@@ -86,7 +86,3 @@ def fno_forward(params, x):
     h = fourier_layer(h, params["spectral_conv"][-1], params["pointwise_conv"][-1])
     output = pointwise_mlp(params["proj"], h)
     return output[0, :]
-
-
-def relative_l2(pred, true):
-    return jnp.sqrt(jnp.sum((pred - true) ** 2) / jnp.sum(true**2))

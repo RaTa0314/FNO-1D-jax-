@@ -10,22 +10,25 @@ Then I try to evaluate the result in different resolution. ([see result](EXPERIM
 
 ## Repo Structure
 - `burgers.py` : GRF, numerical solver, make data set
-- `fno.py` : set initial weights, FNO forward, loss function
-- `train.py` : integrated training function, result will be saved in runs/
+- `fno.py` : set initial weights, FNO forward
+- `losses.py` : loss function
+- `trainer.py` : integrated training function, result will be saved in runs/
 - `plot_loss.py` : plot loss vs epoch
 - `plot_result.py` : plot u_FNO vs u_solver
 - `evaluate.py` : evaluate model using saved parameters and data
-- `main.py` : call `train.py` to start training
+- `train.py` : call `trainer.py` to start training
 - `exp_discretization.py` : discretization experiment
+- `configs/`
+- `pyproject.toml`
 
 ## How to use
 ### Training
 ```
-python main.py
+python train.py --config configs/default.json
 ```
 ### Discretization experiment
 ```
-python exp_discretization.py
+python exp_discretization.py --config configs/default.json
 ```
 
 ### Plot loss
