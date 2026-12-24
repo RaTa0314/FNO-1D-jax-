@@ -1,24 +1,52 @@
 # Experiment Results
-It's experiment result and records.
-(Results below were produced at tag v1-original)
 
-## Overview
-A pure JAX implementation of FNO, built from scratch (no neural-operator library),
-that learns the solution operator u0 -> uT of the Burgers equation from t = 0 to t = 1.
+FNO learns the map u0 -> uT of the Burgers equation, from t = 0 to t = 1. I train it at 64 points and test it at 32 to 2048 points.
 
-In short, I generate initial conditions by Gaussian random field (GRF), and solve reference solutions numerically (IMEX Euler), to train FNO.
+This is v2, which fixes some problems in v1 (old result is in [v1 results](https://github.com/RaTa0314/FNO-1D-jax-/blob/v1-original/EXPERIMENT.md)). What I changed in v2 is in the [README](README.md#changes-in-v2).
 
-(Discretization result will be discussed in the last paragraph)
+The numbers below are relative L2 errors on 200 test samples, averaged over 3 seeds.
 
-## Try 1 : lr fix at 1e-3, $\nu$ = 0.1
+## v1 vs v2
+The main changes between v1 and v2 are
+ - a new weight initialization for spectral convolution
+ - one more activation and linear layer for lifting and projection.
+ 
+I expect that those changes make the model predict more precisely by a better initial setup and better decoding ability.
 
-### Setup
-In short, the model is trained at resolution grid_train = 64. Then it is evaluated at different resolutions.(Both are with relative L2 error ($\Vert pred − true\Vert  / \Vert true\Vert$ ) )
+<p>
+  <img src="images/error_vs_resolution.png" width="80%" alt="Error of v1, v2 and v2 + grid at different resolutions">
+</p>
 
-- Models are trained with seeds (0, 1, 2)
-- Config: [`configs/try1.json`](configs/try1.json) (change `seed` for seeds 1 and 2)
+v2 is about 30% better than v1 at 2048 points. The error stays the same from 256 to 2048 points, although I only train at 64.
 
-Training configurations are below: 
+## Ablation
+To see which change helps, I mixed v1 and v2 ($\nu$ = 0.01, error at 2048 points):
+
+|| old spectral init | new spectral init |
+|---|---|---|
+| old lifting and projection | 0.00402 (v1) | 0.00556 |
+| new lifting and projection | 0.00242 | 0.00280 (v2) |
+
+The improvement comes from the new lifting and projection. The new spectral init is worse, but I keep it to follow neuraloperator.
+
+## Grid
+With grid, the input is (u0(x), x) instead of only u0(x). It is about 12% worse (v2 + grid in the figure above).
+
+This problem is periodic, so a shifted u0 just gives a shifted uT. FNO without grid already has this property, so it does not need x. For a non-periodic problem I would turn the grid on.
+
+## Appendix
+
+Errors at different resolutions:
+
+|| 2048 | 256 | 64 | 32 |
+|---|---|---|---|---|
+| $\nu$ = 0.1, v1 | 0.00038 | 0.00038 | 0.00104 | 0.00374 |
+| $\nu$ = 0.1, v2 | 0.00038 | 0.00038 | 0.00103 | 0.00377 |
+| $\nu$ = 0.01, v1 | 0.00402 | 0.00402 | 0.00427 | 0.00647 |
+| $\nu$ = 0.01, v2 | 0.00280 | 0.00280 | 0.00311 | 0.00557 |
+| $\nu$ = 0.01, v2 + grid | 0.00313 | 0.00313 | 0.00340 | 0.00575 |
+
+Parameters:
 
 |Parameter|Value|
 |---|---|
@@ -31,119 +59,104 @@ Training configurations are below:
 | FNO depth | 4 |
 | batch_size | 20 |
 | epoch | 300 |
+| lr | 1e-3 with cosine decay (no decay in nu0.1_fixed_lr) |
 
-### Loss curve
+The configs use seed 0. Change `seed` and `run_name` for seed 1 and 2.
+
+The figures below are from v2. Left to right: seed 0, 1, 2.
+
+### [nu0.1_fixed_lr](configs/nu0.1_fixed_lr.json)
+Loss curves are very unstable, and the results vary a lot between seeds. It's possible that with a fixed lr the parameters keep bouncing around the minimum. The error at 2048 points is 0.0074 - 0.195 for v1 and 0.019 - 0.105 for v2, so I can't compare them here.
+
+Loss
 <p>
-  <img src="images/v01_fixlr_s0/train_loss.png" width="32%">
-  <img src="images/v01_fixlr_s1/train_loss.png" width="32%">
-  <img src="images/v01_fixlr_s2/train_loss.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s0/train_loss.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s1/train_loss.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s2/train_loss.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Prediction vs solver 
-Initial condition is generated in seed0 #99
+Prediction vs solver (test sample #99 of seed 0)
 <p>
-  <img src="images/v01_fixlr_s0/pred_result_seed0_No99.png" width="32%">
-  <img src="images/v01_fixlr_s1/pred_result_seed0_No99.png" width="32%">
-  <img src="images/v01_fixlr_s2/pred_result_seed0_No99.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s0/pred_result_v2_nu0.1_fixed_lr_s0_No99.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s1/pred_result_v2_nu0.1_fixed_lr_s0_No99.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s2/pred_result_v2_nu0.1_fixed_lr_s0_No99.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Error in different resolutions
+Error at different resolutions
 <p>
-  <img src="images/v01_fixlr_s0/exp_discretization.png" width="32%">
-  <img src="images/v01_fixlr_s1/exp_discretization.png" width="32%">
-  <img src="images/v01_fixlr_s2/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s0/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s1/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.1_fixed_lr_s2/exp_discretization.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Observation
-- Loss curves are very unstable
-- Results vary a lot in different seeds.
-- In seed0, test error is significantly smaller than training loss (they share same formula). 
+### [nu0.1_cos_lr](configs/nu0.1_cos_lr.json)
+With lr decay, the loss curves are smoother at the end and the seeds are close. But this case is too easy, because one mode has almost all of the energy. v1 and v2 are almost the same here.
 
-It's possible that we fix the lr at 1e-3, parameter keep bouncing around minimum. Then the training becomes very unstable. I try to fix this problem in try 2.
-
-## Try 2 : decaying lr , $\nu$ = 0.1
-I use cos decay to control lr with beginning 1e-3 and decay steps == total train step. 
-
-### Setup
-As try 1 (only lr different)
-
-Config: [`configs/try2.json`](configs/try2.json)
-### Loss curve
+Loss
 <p>
-  <img src="images/v01_lrdecay_s0/train_loss.png" width="32%">
-  <img src="images/v01_lrdecay_s1/train_loss.png" width="32%">
-  <img src="images/v01_lrdecay_s2/train_loss.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s0/train_loss.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s1/train_loss.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s2/train_loss.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Prediction vs solver 
-Initial condition is generated in seed0 #99
+Prediction vs solver (test sample #99 of seed 0)
 <p>
-  <img src="images/v01_lrdecay_s0/pred_result_seed0_No99.png" width="32%">
-  <img src="images/v01_lrdecay_s1/pred_result_seed0_No99.png" width="32%">
-  <img src="images/v01_lrdecay_s2/pred_result_seed0_No99.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s0/pred_result_v2_nu0.1_cos_lr_s0_No99.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s1/pred_result_v2_nu0.1_cos_lr_s0_No99.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s2/pred_result_v2_nu0.1_cos_lr_s0_No99.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Error in different resolutions
+Error at different resolutions
 <p>
-  <img src="images/v01_lrdecay_s0/exp_discretization.png" width="32%">
-  <img src="images/v01_lrdecay_s1/exp_discretization.png" width="32%">
-  <img src="images/v01_lrdecay_s2/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s0/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s1/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.1_cos_lr_s2/exp_discretization.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Observation
-- loss curves are smoother in the end of training.
-- Results between seeds are close.
-- Test error and final train loss are coherent. 
+### [nu0.01_cos_lr](configs/nu0.01_cos_lr.json)
+The solutions are not only a single mode anymore. It is harder, but FNO can still solve it.
 
-By decay lr during training, the train results are better. However, $\nu$ = 0.1 is too easy to train (one mode gains most of the energy). I would like to try $\nu$ = 0.01.
-
-## Try 3 : decaying lr , $\nu$ = 0.01
-
-### Setup
-As try 2 (only $\nu$ different)
-
-Config: [`configs/try3.json`](configs/try3.json)
-### Loss curve
+Loss
 <p>
-  <img src="images/v001_lrdecay_s0/train_loss.png" width="32%">
-  <img src="images/v001_lrdecay_s1/train_loss.png" width="32%">
-  <img src="images/v001_lrdecay_s2/train_loss.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s0/train_loss.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s1/train_loss.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s2/train_loss.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Prediction vs solver 
-Initial condition is generated in seed0 #67
+Prediction vs solver (test sample #67 of seed 0)
 <p>
-  <img src="images/v001_lrdecay_s0/pred_result_seed0_No67.png" width="32%">
-  <img src="images/v001_lrdecay_s1/pred_result_seed0_No67.png" width="32%">
-  <img src="images/v001_lrdecay_s2/pred_result_seed0_No67.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s0/pred_result_v2_nu0.01_cos_lr_s0_No67.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s1/pred_result_v2_nu0.01_cos_lr_s0_No67.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s2/pred_result_v2_nu0.01_cos_lr_s0_No67.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Error in different resolutions
+Error at different resolutions
 <p>
-  <img src="images/v001_lrdecay_s0/exp_discretization.png" width="32%">
-  <img src="images/v001_lrdecay_s1/exp_discretization.png" width="32%">
-  <img src="images/v001_lrdecay_s2/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s0/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s1/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_s2/exp_discretization.png" width="32%">
 </p>
-(Left to right : seed 0, 1, 2)
 
-### Observation
-With $\nu$ = 0.01 result curves are not only composed of single mode. FNO can still solve it and perform well in zero shot discretization.
+### [nu0.01_cos_lr_grid](configs/nu0.01_cos_lr_grid.json)
+Same as above, with grid.
 
-## Observation of Discretization :
-The models trained in 64 nodes perform well and consistent in resolution from 128 nodes to 2048 nodes. Even in try 1, train is very unstable, it still can perform well in 2048. Error only rises at 64 nodes and below.
+Loss
+<p>
+  <img src="images/v2_nu0.01_cos_lr_grid_s0/train_loss.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_grid_s1/train_loss.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_grid_s2/train_loss.png" width="32%">
+</p>
 
-Results are in the table below
+Prediction vs solver (test sample #67 of seed 0)
+<p>
+  <img src="images/v2_nu0.01_cos_lr_grid_s0/pred_result_v2_nu0.01_cos_lr_grid_s0_No67.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_grid_s1/pred_result_v2_nu0.01_cos_lr_grid_s0_No67.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_grid_s2/pred_result_v2_nu0.01_cos_lr_grid_s0_No67.png" width="32%">
+</p>
 
-||2048|256|64|32|
-|---|---|---|---|---|
-| Try 1 : lr fix at 1e-3, $\nu$ = 0.1 | 0.0074 - 0.19 | 0.0074 - 0.19 | 0.0074 - 0.19 | 0.0087 - 0.19 |
-| Try 2 : decaying lr , $\nu$ = 0.1 | 0.00038 | 0.00038 | 0.00104 | 0.0037|
-| Try 3 : decaying lr , $\nu$ = 0.01 |0.0040|0.0040|0.0043|0.0065 |
+Error at different resolutions
+<p>
+  <img src="images/v2_nu0.01_cos_lr_grid_s0/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_grid_s1/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_grid_s2/exp_discretization.png" width="32%">
+</p>
