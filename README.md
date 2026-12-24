@@ -23,16 +23,21 @@ Changed to follow neuraloperator:
 The results of v1, v2 and grid are compared in [EXPERIMENT.md](EXPERIMENT.md).
 
 ## Repo Structure
+Modules:
 - `burgers.py` : GRF, numerical solver, make dataset
 - `fno.py` : set initial weights, FNO forward
 - `losses.py` : loss function
 - `trainer.py` : integrated training function, results are saved in `runs/<run_name>/`
-- `train.py` : entry script, calls `trainer.py` to start training
 - `evaluate.py` : evaluate model using saved parameters and data
+
+Scripts to run:
+- `train.py` : entry script, calls `trainer.py` to start training
 - `exp_discretization.py` : discretization experiment
 - `plot_loss.py` : plot loss vs epoch
 - `plot_result.py` : plot u_FNO vs u_solver
 - `plot_compare.py` : plot error vs resolution of several models
+
+Others:
 - `configs/` : experiment configs (JSON), pass with `--config`
 - `tests/` : pytest tests for the solver, the model and the training loop
 - `requirements.txt` : pinned dependencies
