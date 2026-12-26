@@ -15,8 +15,8 @@ def _smooth(n):
     return jnp.sin(2 * np.pi * x) + 0.5 * jnp.cos(2 * np.pi * 3 * x)
 
 
-def _init(position_encoding=False, key=0):
-    return fno.init_fno(jax.random.key(key), MODES, WIDTH, DEPTH, position_encoding)
+def _init(positional_embedding=False, key=0):
+    return fno.init_fno(jax.random.key(key), MODES, WIDTH, DEPTH, positional_embedding)
 
 
 @pytest.mark.parametrize("pe", [False, True])
@@ -36,7 +36,7 @@ def test_init_reproducible_with_same_key():
 
 @pytest.mark.parametrize("pe, in_channels", [(False, 1), (True, 2)])
 def test_lifting_input_channels(pe, in_channels):
-    """Grid embedding adds one input channel (u, x) to the lifting layer."""
+    """Positional embedding adds one input channel (u, x) to the lifting layer."""
     assert _init(pe)["lifting"][0]["W"].shape == (in_channels, 2 * WIDTH)
 
 
@@ -75,17 +75,17 @@ def test_discretization_consistency(pe):
     assert rel < 0.05
 
 
-def test_shift_equivariance_without_grid():
-    """Without grid, every layer is a convolution or pointwise: rolling the input rolls the output."""
+def test_shift_equivariance_without_positional_embedding():
+    """Every layer is a convolution or pointwise, so rolling the input rolls the output."""
     params = _init(False)
     u = jax.random.normal(jax.random.key(2), (64,))
     shifted = fno.fno_forward(params, jnp.roll(u, 5))
     np.testing.assert_allclose(shifted, jnp.roll(fno.fno_forward(params, u), 5), atol=1e-5)
 
 
-def test_grid_breaks_shift_equivariance():
-    """With grid, the model sees absolute position, so rolling the input no longer just rolls
-    the output. This also checks that the grid channel is actually used."""
+def test_positional_embedding_breaks_shift_equivariance():
+    """The model sees absolute position, so rolling the input no longer just rolls
+    the output. This also checks that the x channel is actually used."""
     params = _init(True)
     u = jax.random.normal(jax.random.key(2), (64,))
     shifted = fno.fno_forward(params, jnp.roll(u, 5))

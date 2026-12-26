@@ -79,7 +79,7 @@ def test_run_saves_outputs(tmp_path, monkeypatch, mlp):
         "epochs": 2,
         "lr": 1e-3,
         "lr_cos_decay": True,
-        "position_encoding": False,
+        "positional_embedding": False,
         "channel_mlp": mlp,
         "channel_mlp_skip": mlp,
     }

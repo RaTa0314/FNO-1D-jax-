@@ -14,15 +14,15 @@ v1 is my first version (tag [`v1-original`](https://github.com/RaTa0314/FNO-1D-j
 
 Missing in v1 (the 2021 code has them):
 - Projection: a 2-layer MLP (w -> 2w -> 1) with GELU, instead of one linear layer.
-- Grid embedding: can be turned on with `position_encoding` in the config.
+- Positional embedding: can be turned on with `positional_embedding` in the config.
 
 Changed to follow neuraloperator:
 - Lifting: a 2-layer MLP (1 -> 2w -> w) with GELU, instead of one linear layer.
 - Spectral init: the scale is $1/\sqrt{w}$, instead of $1/w^2$.
 
-Added after v2: the channel MLP in each Fourier layer, as in neuraloperator. It is off by default and can be turned on with `channel_mlp` and `channel_mlp_skip` in the config (see [nu0.01_cos_lr_mlp](configs/nu0.01_cos_lr_mlp.json)). I have not run experiments with it yet.
+Added after v2: the channel MLP in each Fourier layer, as in neuraloperator. It is off by default and can be turned on with `channel_mlp` and `channel_mlp_skip` in the config (see [nu0.01_cos_lr_mlp](configs/nu0.01_cos_lr_mlp.json)). With it, the error is about 26% lower for $\nu$ = 0.01.
 
-The results of v1, v2 and grid are compared in [EXPERIMENT.md](EXPERIMENT.md).
+The results of v1, v2, positional embedding and channel MLP are compared in [EXPERIMENT.md](EXPERIMENT.md).
 
 ## Repo Structure
 Modules:
@@ -86,7 +86,7 @@ Use `--data-run <run_name>` to load test data from another run, so that differen
 
 ### Plot comparison
 ```
-python plot_compare.py --runs nu0.01_cos_lr nu0.01_cos_lr_grid --labels v2 "v2 + grid"
+python plot_compare.py --runs nu0.01_cos_lr nu0.01_cos_lr_grid --labels v2 "v2 + positional embedding"
 ```
 Run the discretization experiment for each model first. Runs named `<run_name>_s0`, `<run_name>_s1`, ... are averaged as seeds of the same model.
 

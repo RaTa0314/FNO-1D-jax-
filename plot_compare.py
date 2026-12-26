@@ -5,8 +5,8 @@ import os
 import matplotlib.pyplot as plt
 import numpy as np
 
-# blue, orange, green that color-blind people can tell apart
-colors = ["#257de0", "#f47230", "#00b894"]
+# blue, orange, green, purple that color-blind people can tell apart
+colors = ["#257de0", "#f47230", "#00b894", "#7b2d8e"]
 
 
 def find_seeds(name):
@@ -44,13 +44,13 @@ def plot_compare(names, labels, title, save_path=None):
 
     ax.set_xscale("log", base=2)
     ax.set_xticks(resolutions, resolutions)
-    ax.set_xlim(right=n_test * 2)
+    ax.set_xlim(right=n_test * 1.07)  # the labels are outside, tight_layout makes room for them
     ax.set_xlabel("test resolution")
     ax.set_ylabel("relative L2 error")
     ax.set_title(title, loc="left", fontsize="medium")
     ax.grid(axis="y", color="gainsboro")
     ax.spines[["top", "right"]].set_visible(False)
-    ax.legend(loc="upper right", ncols=len(names), frameon=False)
+    ax.legend(loc="upper right", frameon=False)
     plt.tight_layout()
     if save_path is not None:
         plt.savefig(save_path, dpi=150)
@@ -59,7 +59,7 @@ def plot_compare(names, labels, title, save_path=None):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Plot the error at different resolutions for up to 3 models."
+        description="Plot the error at different resolutions for up to 4 models."
     )
     parser.add_argument(
         "--runs",

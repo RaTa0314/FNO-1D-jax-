@@ -100,7 +100,7 @@ def run(config):
         config["modes"],
         config["width"],
         config["depth"],
-        config["position_encoding"],
+        config["positional_embedding"],
         config["channel_mlp"],
         config["channel_mlp_skip"],
     )

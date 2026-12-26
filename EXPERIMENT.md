@@ -14,7 +14,7 @@ The main changes between v1 and v2 are
 I expect that those changes make the model predict more precisely by a better initial setup and better decoding ability.
 
 <p>
-  <img src="images/error_vs_resolution.png" width="80%" alt="Error of v1, v2 and v2 + grid at different resolutions">
+  <img src="images/error_vs_resolution.png" width="80%" alt="Error of v1, v2, v2 + positional embedding and v2 + channel MLP at different resolutions">
 </p>
 
 v2 is about 30% better than v1 at 2048 points. The error stays the same from 256 to 2048 points, although I only train at 64.
@@ -29,10 +29,13 @@ To see which change helps, I mixed v1 and v2 ($\nu$ = 0.01, error at 2048 points
 
 The improvement comes from the new lifting and projection. The new spectral init is worse, but I keep it to follow neuraloperator.
 
-## Grid
-With grid, the input is (u0(x), x) instead of only u0(x). It is about 12% worse (v2 + grid in the figure above).
+## Positional embedding
+With positional embedding, the input is (u0(x), x) instead of only u0(x). It is about 12% worse (v2 + positional embedding in the figure above).
 
-This problem is periodic, so a shifted u0 just gives a shifted uT. FNO without grid already has this property, so it does not need x. For a non-periodic problem I would turn the grid on.
+This problem is periodic, so a shifted u0 just gives a shifted uT. FNO without positional embedding already has this property, so it does not need x. For a non-periodic problem I would turn it on.
+
+## Channel MLP
+After v2, I added the channel MLP in each Fourier layer, like neuraloperator. For $\nu$ = 0.01, the error at 2048 points drops from 0.00280 to 0.00208 (about 26% better), and it is better for all 3 seeds (v2 + channel MLP in the figure above).
 
 ## Appendix
 
@@ -44,7 +47,8 @@ Errors at different resolutions:
 | $\nu$ = 0.1, v2 | 0.00038 | 0.00038 | 0.00103 | 0.00377 |
 | $\nu$ = 0.01, v1 | 0.00402 | 0.00402 | 0.00427 | 0.00647 |
 | $\nu$ = 0.01, v2 | 0.00280 | 0.00280 | 0.00311 | 0.00557 |
-| $\nu$ = 0.01, v2 + grid | 0.00313 | 0.00313 | 0.00340 | 0.00575 |
+| $\nu$ = 0.01, v2 + positional embedding | 0.00313 | 0.00313 | 0.00340 | 0.00575 |
+| $\nu$ = 0.01, v2 + channel MLP | 0.00208 | 0.00209 | 0.00246 | 0.00505 |
 
 Parameters:
 
@@ -138,7 +142,7 @@ Error at different resolutions
 </p>
 
 ### [nu0.01_cos_lr_grid](configs/nu0.01_cos_lr_grid.json)
-Same as above, with grid.
+Same as above, with positional embedding.
 
 Loss
 <p>
@@ -159,4 +163,28 @@ Error at different resolutions
   <img src="images/v2_nu0.01_cos_lr_grid_s0/exp_discretization.png" width="32%">
   <img src="images/v2_nu0.01_cos_lr_grid_s1/exp_discretization.png" width="32%">
   <img src="images/v2_nu0.01_cos_lr_grid_s2/exp_discretization.png" width="32%">
+</p>
+
+### [nu0.01_cos_lr_mlp](configs/nu0.01_cos_lr_mlp.json)
+Same as nu0.01_cos_lr, with the channel MLP (no positional embedding).
+
+Loss
+<p>
+  <img src="images/v2_nu0.01_cos_lr_mlp_s0/train_loss.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_mlp_s1/train_loss.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_mlp_s2/train_loss.png" width="32%">
+</p>
+
+Prediction vs solver (test sample #67 of seed 0)
+<p>
+  <img src="images/v2_nu0.01_cos_lr_mlp_s0/pred_result_v2_nu0.01_cos_lr_s0_No67.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_mlp_s1/pred_result_v2_nu0.01_cos_lr_s0_No67.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_mlp_s2/pred_result_v2_nu0.01_cos_lr_s0_No67.png" width="32%">
+</p>
+
+Error at different resolutions
+<p>
+  <img src="images/v2_nu0.01_cos_lr_mlp_s0/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_mlp_s1/exp_discretization.png" width="32%">
+  <img src="images/v2_nu0.01_cos_lr_mlp_s2/exp_discretization.png" width="32%">
 </p>

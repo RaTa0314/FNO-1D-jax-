@@ -5,10 +5,10 @@ import jax.numpy as jnp
 # initialize the parameters of the FNO model
 # initial sigma = 1/sqrt((in + out)/2)
 # todo : use jax.nn.initializers
-def init_lift_layer(key, width, position_encoding=False):
+def init_lift_layer(key, width, positional_embedding=False):
     keys = jax.random.split(key, 2)
     lift1 = {}
-    if position_encoding:
+    if positional_embedding:
         lift1["W"] = jax.random.normal(keys[0], (2, 2 * width)) / jnp.sqrt(width)
     else:
         lift1["W"] = jax.random.normal(keys[0], (1, 2 * width)) / jnp.sqrt(width)
@@ -70,11 +70,11 @@ def init_proj_layer(key, width):
 
 
 def init_fno(
-    key, modes, width, depth, position_encoding=False, channel_mlp=False, channel_mlp_skip=False
+    key, modes, width, depth, positional_embedding=False, channel_mlp=False, channel_mlp_skip=False
 ):
     keys = jax.random.split(key, 6)
     params = {}
-    params["lifting"] = init_lift_layer(keys[0], width, position_encoding)
+    params["lifting"] = init_lift_layer(keys[0], width, positional_embedding)
     params["spectral_conv"] = [
         init_spectral_conv_layer(k, modes, width) for k in jax.random.split(keys[1], depth)
     ]
@@ -114,7 +114,7 @@ def channel_mlp(params, x, activation=jax.nn.gelu):
 def lifting_layer(params, x):
     # lifting layer
     if params[0]["W"].shape[0] == 2:
-        # position encoding
+        # positional embedding
         grid = jnp.linspace(0, 1, x.shape[-1], endpoint=False)[None, :]
         x = jnp.concatenate([x[None, :], grid], axis=0)  # (2, n)
         h = channel_mlp(params, x)  # (width, n)

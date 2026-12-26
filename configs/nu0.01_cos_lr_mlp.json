@@ -15,7 +15,7 @@
     "epochs": 300,
     "lr": 1e-3,
     "lr_cos_decay": true,
-    "position_encoding": false,
+    "positional_embedding": false,
     "channel_mlp": true,
     "channel_mlp_skip": true
 }
