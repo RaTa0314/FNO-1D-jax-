@@ -17,4 +17,4 @@ if __name__ == "__main__":
         config = json.load(f)
 
     trainer.run(config)
-    print("Finish!!!!!!!!")
+    print("done")

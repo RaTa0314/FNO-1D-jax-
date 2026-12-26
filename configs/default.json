@@ -16,6 +16,6 @@
     "lr": 1e-3,
     "lr_cos_decay": true,
     "positional_embedding": false,
-    "channel_mlp": false,
-    "channel_mlp_skip": false
+    "channel_mlp": true,
+    "channel_mlp_skip": true
 }

@@ -51,7 +51,7 @@ def init_channel_mlp_layer(key, width, depth):
     return mlp_layers
 
 
-def init_channel_mlp_skip_layer(key, width, depth):
+def init_channel_mlp_skip_layer(width, depth):
     mlp_skip = []
     for i in range(depth):
         mlp_skip.append({"W": jnp.ones((width, 1))})
@@ -72,12 +72,13 @@ def init_proj_layer(key, width):
 def init_fno(
     key, modes, width, depth, positional_embedding=False, channel_mlp=False, channel_mlp_skip=False
 ):
-    keys = jax.random.split(key, 6)
+    keys = jax.random.split(key, 5)
     params = {}
     params["lifting"] = init_lift_layer(keys[0], width, positional_embedding)
     params["spectral_conv"] = [
         init_spectral_conv_layer(k, modes, width) for k in jax.random.split(keys[1], depth)
     ]
+    # weights of fno_skip, the old name is kept so that saved params.pkl can still be loaded
     params["pointwise_conv"] = [
         init_fno_skip_layer(k, width) for k in jax.random.split(keys[2], depth)
     ]
@@ -85,7 +86,7 @@ def init_fno(
     if channel_mlp:
         params["channel_mlp"] = init_channel_mlp_layer(keys[4], width, depth)
     if channel_mlp_skip:
-        params["channel_mlp_skip"] = init_channel_mlp_skip_layer(keys[5], width, depth)
+        params["channel_mlp_skip"] = init_channel_mlp_skip_layer(width, depth)
     return params
 
 

@@ -3,7 +3,7 @@ import jax.numpy as jnp
 
 
 def sample_initial_condition(key, n):
-    # generate 2n random variable as amplitute fo every freq
+    # generate random variables as amplitude for every freq
     # 625 / ((2 pi m)^2 + 25)^2
     key_i, key_r = jax.random.split(key, 2)
     a = jax.random.normal(key_r, (n // 2 + 1,))

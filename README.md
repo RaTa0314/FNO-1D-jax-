@@ -9,20 +9,21 @@ In short, I generate initial conditions by Gaussian random field (GRF), and solv
 
 Then I evaluate the trained model at different resolutions. ([see result](EXPERIMENT.md))
 
-## Changes in v2
+## Changes in v2.1
 v1 is my first version (tag [`v1-original`](https://github.com/RaTa0314/FNO-1D-jax-/tree/v1-original)). I compared it with the [2021 FNO code](https://github.com/Felix660/fourier_neural_operator/blob/fd7b0de/fourier_1d.py) and [neuraloperator](https://github.com/neuraloperator/neuraloperator/blob/a6648ee/neuralop/models/fno.py). Below, w is the width.
 
 Missing in v1 (the 2021 code has them):
 - Projection: a 2-layer MLP (w -> 2w -> 1) with GELU, instead of one linear layer.
-- Positional embedding: can be turned on with `positional_embedding` in the config.
+- Positional embedding: can be turned on with `positional_embedding` in the config. It is off by default, because it is worse for this periodic problem ([result](EXPERIMENT.md#positional-embedding)).
 
 Changed to follow neuraloperator:
 - Lifting: a 2-layer MLP (1 -> 2w -> w) with GELU, instead of one linear layer.
 - Spectral init: the scale is $1/\sqrt{w}$, instead of $1/w^2$.
+- Channel MLP: a 2-layer MLP (w -> w/2 -> w) with GELU and a soft-gating skip, added to each Fourier layer. It can be turned off with `channel_mlp` and `channel_mlp_skip` in the config.
 
-Added after v2: the channel MLP in each Fourier layer, as in neuraloperator. It is off by default and can be turned on with `channel_mlp` and `channel_mlp_skip` in the config (see [nu0.01_cos_lr_mlp](configs/nu0.01_cos_lr_mlp.json)). With it, the error is about 26% lower for $\nu$ = 0.01.
+v2.1 is about 48% better than v1 for $\nu$ = 0.01 (see [EXPERIMENT.md](EXPERIMENT.md)).
 
-The results of v1, v2, positional embedding and channel MLP are compared in [EXPERIMENT.md](EXPERIMENT.md).
+v2 (tag [`v2`](https://github.com/RaTa0314/FNO-1D-jax-/tree/v2)) is the same without the channel MLP. `default.json` and `nu0.01_cos_lr_mlp.json` are v2.1, the other configs are v2.
 
 ## Repo Structure
 Modules:
@@ -97,4 +98,5 @@ see [experiment result](EXPERIMENT.md)
 - docstring
 
 ## References
-Zongyi Li, Nikola Kovachki, Kamyar Azizzadenesheli, Burigede Liu, Kaushik Bhattacharya, Andrew Stuart, Anima Anandkumar. "Fourier Neural Operator for Parametric Partial Differential Equations." ICLR 2021. arXiv:2010.08895
+- Zongyi Li, Nikola Kovachki, Kamyar Azizzadenesheli, Burigede Liu, Kaushik Bhattacharya, Andrew Stuart, Anima Anandkumar. "Fourier Neural Operator for Parametric Partial Differential Equations." ICLR 2021. arXiv:2010.08895
+- Jean Kossaifi, Nikola Kovachki, Zongyi Li, David Pitt, Miguel Liu-Schiaffini, Robert Joseph George, Boris Bonev, Kamyar Azizzadenesheli, Julius Berner, Valentin Duruisseaux, Anima Anandkumar. "A Library for Learning Neural Operators." 2025. arXiv:2412.10354

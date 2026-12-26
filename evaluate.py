@@ -6,9 +6,6 @@ import numpy as np
 import fno
 import losses
 
-# load u.npz, params.pkl
-# calculate loss
-
 
 def evaluate(params_path, data_path, downsample_rate=1):
     with open(params_path, "rb") as f:
