@@ -20,7 +20,7 @@ Changed to follow neuraloperator:
 - Lifting: a 2-layer MLP (1 -> 2w -> w) with GELU, instead of one linear layer.
 - Spectral init: the scale is $1/\sqrt{w}$, instead of $1/w^2$.
 
-Not in v2 yet: the channel MLP in each Fourier layer (on by default in neuraloperator).
+Added after v2: the channel MLP in each Fourier layer, as in neuraloperator. It is off by default and can be turned on with `channel_mlp` and `channel_mlp_skip` in the config (see [nu0.01_cos_lr_mlp](configs/nu0.01_cos_lr_mlp.json)). I have not run experiments with it yet.
 
 The results of v1, v2 and grid are compared in [EXPERIMENT.md](EXPERIMENT.md).
 

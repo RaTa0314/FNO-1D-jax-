@@ -96,7 +96,13 @@ def run(config):
     u0_test, uT_test = u0[config["num_train"] :], uT[config["num_train"] :]
     # initialize model params
     params = fno.init_fno(
-        keys[1], config["modes"], config["width"], config["depth"], config["position_encoding"]
+        keys[1],
+        config["modes"],
+        config["width"],
+        config["depth"],
+        config["position_encoding"],
+        config["channel_mlp"],
+        config["channel_mlp_skip"],
     )
     # train
     params, train_loss = train(

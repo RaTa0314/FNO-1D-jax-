@@ -2,10 +2,12 @@
 
 import json
 import os
+import pickle
 
 import jax
 import jax.numpy as jnp
 import numpy as np
+import pytest
 
 import fno
 import losses
@@ -56,7 +58,8 @@ def test_train_fits_simple_operator():
 
 
 # --------------------------------------------------------------- full run
-def test_run_saves_outputs(tmp_path, monkeypatch):
+@pytest.mark.parametrize("mlp", [False, True])
+def test_run_saves_outputs(tmp_path, monkeypatch, mlp):
     """trainer.run with a tiny config writes every output file with the expected shapes."""
     monkeypatch.chdir(tmp_path)
     config = {
@@ -77,13 +80,16 @@ def test_run_saves_outputs(tmp_path, monkeypatch):
         "lr": 1e-3,
         "lr_cos_decay": True,
         "position_encoding": False,
+        "channel_mlp": mlp,
+        "channel_mlp_skip": mlp,
     }
     trainer.run(config)
 
     run_dir = os.path.join("runs", "tiny")
     with open(os.path.join(run_dir, "config.json")) as f:
         assert json.load(f) == config
-    assert os.path.exists(os.path.join(run_dir, "params.pkl"))
+    with open(os.path.join(run_dir, "params.pkl"), "rb") as f:
+        assert ("channel_mlp" in pickle.load(f)) == mlp
     with np.load(os.path.join(run_dir, "u_train.npz")) as d:
         assert d["u0"].shape == (8, 32) and d["uT"].shape == (8, 32)
     with np.load(os.path.join(run_dir, "u_test.npz")) as d:

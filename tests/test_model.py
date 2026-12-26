@@ -101,3 +101,41 @@ def test_every_param_gets_gradient(pe):
         name = jax.tree_util.keystr(path)
         assert bool(jnp.all(jnp.isfinite(leaf))), f"non-finite gradient in {name}"
         assert float(jnp.abs(leaf).sum()) > 0, f"zero gradient in {name}"
+
+
+# ------------------------------------------------------------- channel MLP
+def _init_mlp():
+    return fno.init_fno(
+        jax.random.key(0), MODES, WIDTH, DEPTH, channel_mlp=True, channel_mlp_skip=True
+    )
+
+
+def test_channel_mlp_keeps_other_params():
+    """Turning the MLP on only adds parameters: the rest starts from the same values."""
+    base, params = _init(), _init_mlp()
+    assert len(params["channel_mlp"]) == len(params["channel_mlp_skip"]) == DEPTH
+    for name in base:
+        for u, v in zip(jax.tree.leaves(base[name]), jax.tree.leaves(params[name])):
+            np.testing.assert_array_equal(u, v)
+
+
+@pytest.mark.parametrize("n", [WIDTH, 64])
+def test_channel_mlp_skip(n):
+    """If the MLPs output zero, each layer is x -> g * x: one g per channel, x is the layer input.
+    n = WIDTH is included because a g of shape (width,) would run without an error there."""
+    params = _init_mlp()
+    g = jnp.arange(1, WIDTH + 1)[:, None] / WIDTH
+    for i in range(DEPTH):
+        params["channel_mlp"][i][-1] = jax.tree.map(jnp.zeros_like, params["channel_mlp"][i][-1])
+        params["channel_mlp_skip"][i] = {"W": g}
+    h = fno.lifting_layer(params["lifting"], _smooth(n))
+    h = g * jax.nn.gelu(g * h)  # DEPTH = 2, no activation after the last layer
+    expected = fno.channel_mlp(params["proj"], h)[0]
+    np.testing.assert_allclose(fno.fno_forward(params, _smooth(n)), expected, rtol=1e-4, atol=1e-5)
+
+
+def test_channel_mlp_same_output_at_different_resolutions():
+    params = _init_mlp()
+    coarse = fno.fno_forward(params, _smooth(64))
+    fine = fno.fno_forward(params, _smooth(256))
+    assert float(jnp.linalg.norm(fine[::4] - coarse) / jnp.linalg.norm(coarse)) < 0.05
